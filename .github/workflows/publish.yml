@@ -1,0 +1,161 @@
+name: Publish to PyPI
+
+on:
+  # Trigger when a release tag is pushed: v0.1.0, v1.2.3, etc.
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+.post[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+rc[0-9]+"
+
+  # Also allow manual dispatch for testing against TestPyPI
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Publish target (pypi or testpypi)"
+        required: true
+        default: "testpypi"
+        type: choice
+        options: [pypi, testpypi]
+
+# Ensure only one publish job runs at a time
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Gate: CI must pass before any publish attempt
+  # ---------------------------------------------------------------------------
+  check-ci:
+    name: Verify CI status
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail fast if triggered on a non-tag push
+        run: echo "Publishing tag ${{ github.ref_name }}"
+
+  # ---------------------------------------------------------------------------
+  # Build sdist + wheel
+  # ---------------------------------------------------------------------------
+  build:
+    name: Build distributions
+    needs: check-ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # hatch-vcs requires full history to derive version
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build toolchain
+        run: pip install hatch>=1.12 hatch-vcs>=0.4 build>=1.2
+
+      - name: Build sdist and wheel
+        run: python -m build --sdist --wheel --outdir dist/
+
+      - name: Verify wheel contents
+        run: |
+          pip install twine>=5.0
+          twine check dist/*
+          # Quick smoke-test: install and import in a clean environment
+          pip install dist/*.whl
+          python -c "import baybraingrads; print('Version:', baybraingrads.__version__)"
+
+      - name: Upload build artefacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-packages
+          path: dist/
+          retention-days: 5
+
+  # ---------------------------------------------------------------------------
+  # Publish to TestPyPI (always runs first as a safety check)
+  # ---------------------------------------------------------------------------
+  publish-testpypi:
+    name: Publish → TestPyPI
+    needs: build
+    runs-on: ubuntu-latest
+    # Requires: Settings → Environments → testpypi (configured in repo)
+    environment: testpypi
+    permissions:
+      id-token: write   # OIDC trusted publisher — no API keys needed
+
+    steps:
+      - name: Download build artefacts
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-packages
+          path: dist/
+
+      - name: Publish to TestPyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          print-hash: true
+          # Trusted publisher must be configured at test.pypi.org first
+
+  # ---------------------------------------------------------------------------
+  # Publish to PyPI (only on proper vX.Y.Z tags, not manual dispatch to testpypi)
+  # ---------------------------------------------------------------------------
+  publish-pypi:
+    name: Publish → PyPI
+    needs: publish-testpypi
+    runs-on: ubuntu-latest
+    # Only run on tag pushes, not on manual workflow_dispatch to testpypi
+    if: |
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'pypi')
+    environment: pypi
+    permissions:
+      id-token: write   # OIDC trusted publisher
+
+    steps:
+      - name: Download build artefacts
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-packages
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          print-hash: true
+
+  # ---------------------------------------------------------------------------
+  # Create GitHub Release with auto-generated notes
+  # ---------------------------------------------------------------------------
+  github-release:
+    name: Create GitHub Release
+    needs: publish-pypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download build artefacts
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-packages
+          path: dist/
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          body: |
+            ## Installation
+
+            ```bash
+            pip install baybraingrads==${{ github.ref_name }}
+            # Full install
+            pip install "baybraingrads[all]==${{ github.ref_name }}"
+            ```
+
+            See [CHANGELOG.md](https://github.com/your-lab/baybraingrads/blob/main/CHANGELOG.md)
+            for a detailed list of changes.

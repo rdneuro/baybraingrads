@@ -1,0 +1,49 @@
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "src/baybraingrads/**"
+      - "pyproject.toml"
+      - ".readthedocs.yaml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - "src/baybraingrads/**"
+
+jobs:
+  build-docs:
+    name: Build Sphinx documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install docs dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -e ".[gradients,parcellation,bayesian,ml,normative,hippocampal,graph]"
+          pip install sphinx>=7.3 furo>=2024.5 sphinx-autodoc-typehints>=2.1 \
+                      sphinx-copybutton>=0.5 myst-parser>=3.0 nbsphinx>=0.9
+
+      - name: Build HTML docs
+        run: sphinx-build -b html -W --keep-going docs/source docs/_build/html
+        # -W turns warnings into errors; --keep-going reports all warnings before failing
+
+      - name: Check for broken links
+        run: sphinx-build -b linkcheck docs/source docs/_build/linkcheck
+        continue-on-error: true   # Link checks are informational, not blocking
+
+      - name: Upload built docs as artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: html-docs
+          path: docs/_build/html/
+          retention-days: 7

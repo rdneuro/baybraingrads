@@ -1,0 +1,83 @@
+cff-version: 1.2.0
+title: "BayBrainGrads: Bayesian multimodal brain-gradient analysis for clinical neuroimaging"
+message: >
+  If you use this software in your research, please cite it using the
+  metadata in this file. We also ask that you cite the foundational papers
+  listed in the references section of the README.
+type: software
+version: "0.1.0"
+date-released: "2025-01-01"
+license: MIT
+repository-code: "https://github.com/your-lab/baybraingrads"
+url: "https://baybraingrads.readthedocs.io"
+abstract: >
+  BayBrainGrads is a Python library for computing, aligning, and
+  statistically analysing brain gradients in clinical neuroimaging studies.
+  It integrates BrainSpace cortical gradients with HippUnfold/HippoMaps
+  hippocampal surface gradients in a joint Bayesian framework, with full
+  uncertainty quantification via PyMC v5 hierarchical models, normative
+  deviation analysis against the HCP S1200 reference, and four
+  spatial-autocorrelation-preserving null model families.
+keywords:
+  - neuroimaging
+  - brain gradients
+  - Bayesian inference
+  - fMRI
+  - diffusion MRI
+  - BrainSpace
+  - PyMC
+  - cortical hierarchy
+  - hippocampus
+  - normative modelling
+  - SC-FC coupling
+  - COVID-19
+  - ICU
+authors:
+  - family-names: "BayBrainGrads Contributors"
+    alias: "Velho Mago"
+preferred-citation:
+  type: software
+  title: "BayBrainGrads: Bayesian multimodal brain-gradient analysis for clinical neuroimaging"
+  version: "0.1.0"
+  year: 2025
+  url: "https://github.com/your-lab/baybraingrads"
+references:
+  - type: article
+    title: "Situating the default-mode network along a principal gradient of macroscale cortical organization"
+    authors:
+      - family-names: Margulies
+        given-names: "Daniel S."
+    journal: "Proceedings of the National Academy of Sciences"
+    volume: 113
+    pages: "12574-12579"
+    year: 2016
+    doi: "10.1073/pnas.1608282113"
+  - type: article
+    title: "BrainSpace: a toolbox for the analysis of macroscale gradients in neuroimaging and connectomics datasets"
+    authors:
+      - family-names: "Vos de Wael"
+        given-names: "Reinder"
+    journal: "Communications Biology"
+    volume: 3
+    pages: "103"
+    year: 2020
+    doi: "10.1038/s42003-020-0794-7"
+  - type: article
+    title: "Linking structure and function in macroscale brain networks"
+    authors:
+      - family-names: "Vázquez-Rodríguez"
+        given-names: "Bertha"
+    journal: "Proceedings of the National Academy of Sciences"
+    volume: 116
+    pages: "21219-21227"
+    year: 2019
+    doi: "10.1073/pnas.1903403116"
+  - type: article
+    title: "HippUnfold: Automated hippocampal unfolding, morphometry, and subfield segmentation"
+    authors:
+      - family-names: DeKraker
+        given-names: Jordan
+    journal: "eLife"
+    volume: 11
+    year: 2022
+    doi: "10.7554/eLife.77945"

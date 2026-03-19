@@ -1,0 +1,35 @@
+# .readthedocs.yaml
+# ReadTheDocs configuration file (v2)
+# See: https://docs.readthedocs.io/en/stable/config-file/v2.html
+
+version: 2
+
+build:
+  os: ubuntu-22.04
+  tools:
+    python: "3.11"
+  # Cache pip to speed up rebuilds
+  jobs:
+    post_install:
+      - echo "BayBrainGrads docs build complete."
+
+# Build the Sphinx HTML documentation
+sphinx:
+  configuration: docs/source/conf.py
+  fail_on_warning: false
+
+# Install the package with all extras needed for API doc generation.
+# pyvista (3-D rendering) and GPU-only packages are excluded from docs builds.
+python:
+  install:
+    - method: pip
+      path: .
+      extra_requirements:
+        - gradients
+        - parcellation
+        - bayesian
+        - ml
+        - normative
+        - hippocampal
+        - graph
+        - docs
