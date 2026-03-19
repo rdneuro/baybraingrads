@@ -1,0 +1,279 @@
+# =============================================================================
+# BayBrainGrads — pyproject.toml
+# Build: Hatch + hatch-vcs (PEP 517/518/660)
+# Version: derived from git tags (v0.1.0, v0.2.0, …) — never edit by hand
+# =============================================================================
+
+[build-system]
+requires      = ["hatchling>=1.21", "hatch-vcs>=0.4"]
+build-backend = "hatchling.build"
+
+# ---------------------------------------------------------------------------
+# Project core metadata
+# ---------------------------------------------------------------------------
+[project]
+name        = "baybraingrads"
+dynamic     = ["version"]
+description = "Bayesian multimodal brain-gradient analysis for clinical neuroimaging: cortical & hippocampal gradients with full uncertainty quantification."
+readme      = "README.md"
+license     = { file = "LICENSE" }
+requires-python = ">=3.9"
+
+authors = [
+  { name = "BayBrainGrads Contributors" },
+]
+
+keywords = [
+  "neuroimaging", "brain gradients", "Bayesian inference", "fMRI", "dMRI",
+  "BrainSpace", "PyMC", "cortical hierarchy", "COVID-19", "ICU",
+  "diffusion map", "Procrustes", "normative modelling", "HippUnfold",
+  "HippoMaps", "hippocampus", "SC-FC coupling",
+]
+
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Medical Science Apps.",
+  "Topic :: Scientific/Engineering :: Bio-Informatics",
+  "Typing :: Typed",
+]
+
+# ── Core dependencies (always required) ─────────────────────────────────────
+# These are the bare minimum needed to import the library without any heavy
+# neuroimaging stack.  Everything domain-specific is behind optional extras.
+dependencies = [
+  "numpy>=1.24",
+  "scipy>=1.10",
+  "pandas>=2.0",
+  "matplotlib>=3.7",
+  "tqdm>=4.66",
+  "colorlog>=6.8",
+]
+
+# ── Project URLs ─────────────────────────────────────────────────────────────
+[project.urls]
+"Homepage"       = "https://baybraingrads.readthedocs.io"
+"Source Code"    = "https://github.com/your-lab/baybraingrads"
+"Documentation"  = "https://baybraingrads.readthedocs.io"
+"Issue Tracker"  = "https://github.com/your-lab/baybraingrads/issues"
+"Changelog"      = "https://github.com/your-lab/baybraingrads/blob/main/CHANGELOG.md"
+
+# ── Optional dependency groups ───────────────────────────────────────────────
+[project.optional-dependencies]
+
+# Gradient computation (BrainSpace diffusion-map embedding + Procrustes)
+gradients = [
+  "brainspace>=0.1.12",
+]
+
+# Parcellation loading (Schaefer / Yeo atlases from disk or TemplateFlow)
+parcellation = [
+  "nilearn>=0.10",
+  "nibabel>=5.0",
+]
+
+# Bayesian hierarchical inference — PyMC v5+, ArviZ diagnostics
+bayesian = [
+  "pymc>=5.0",
+  "arviz>=0.17",
+  "pytensor>=2.18",
+]
+
+# Null models — spatial autocorrelation-preserving surrogates
+null_models = [
+  "brainsmash>=0.11",
+  # eigenstrapping must be installed from source until a stable PyPI release:
+  # pip install git+https://github.com/StuartJohnston/eigenstrapping.git
+]
+
+# Machine-learning module: nested-CV, elastic-net/SVM, SHAP, UMAP
+ml = [
+  "scikit-learn>=1.4",
+  "shap>=0.45",
+  "umap-learn>=0.5",
+  "joblib>=1.3",
+]
+
+# Normative modelling: z-score deviations + PCNtoolkit interface + ComBat
+normative = [
+  "pcntoolkit>=0.27",
+  "neuroCombat>=0.1",
+]
+
+# Hippocampal surface gradient analysis (HippUnfold / HippoMaps integration)
+hippocampal = [
+  "nibabel>=5.0",
+  # hippomaps: pip install hippomaps  (not yet on PyPI — install from GitHub)
+]
+
+# Visualisation: surfplot, seaborn, nilearn, pyvista (3-D surface rendering)
+viz = [
+  "surfplot>=0.2",
+  "seaborn>=0.13",
+  "nilearn>=0.10",
+  "pyvista>=0.44",
+]
+
+# Graph-theory metrics via BCTpy
+graph = [
+  "bctpy>=0.6",
+]
+
+# CUDA-backed probabilistic backends (optional, for large-n future work)
+cuda = [
+  "pyro-ppl>=1.9",
+  "botorch>=0.10",
+]
+
+# Full install — everything except CUDA backend
+all = [
+  "baybraingrads[gradients,parcellation,bayesian,null_models,ml,normative,hippocampal,viz,graph]",
+]
+
+# Developer toolchain
+dev = [
+  "baybraingrads[all]",
+  "pytest>=8.0",
+  "pytest-cov>=5.0",
+  "pytest-xdist>=3.5",
+  "hypothesis>=6.100",
+  "ruff>=0.4",
+  "mypy>=1.10",
+  "pre-commit>=3.7",
+]
+
+# Docs build
+docs = [
+  "baybraingrads[all]",
+  "sphinx>=7.3",
+  "furo>=2024.5",
+  "sphinx-autodoc-typehints>=2.1",
+  "sphinx-copybutton>=0.5",
+  "nbsphinx>=0.9",
+  "myst-parser>=3.0",
+  "sphinx-gallery>=0.16",
+]
+
+# ---------------------------------------------------------------------------
+# Hatch build configuration
+# ---------------------------------------------------------------------------
+[tool.hatch.version]
+# Version is read from the nearest git tag matching v*.*.* — run
+# `git tag v0.2.0 && git push --tags` to trigger a new release.
+source = "vcs"
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/src",
+  "/tests",
+  "/docs",
+  "/examples",
+  "/CHANGELOG.md",
+  "/CITATION.cff",
+  "/LICENSE",
+  "/README.md",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/baybraingrads"]
+
+[tool.hatch.build.targets.wheel.shared-data]
+# Ship the bundled HCP S1200 gradient template with the wheel
+"src/baybraingrads/data/atlases" = "baybraingrads/data/atlases"
+
+# ---------------------------------------------------------------------------
+# Hatch environments
+# ---------------------------------------------------------------------------
+[tool.hatch.envs.default]
+features = ["dev"]
+
+[tool.hatch.envs.default.scripts]
+# Run the full test suite
+test      = "pytest {args:tests}"
+# Run tests with coverage report
+cov       = "pytest --cov=baybraingrads --cov-report=term-missing --cov-report=xml {args:tests}"
+# Type-check
+typecheck = "mypy src/baybraingrads"
+# Lint + format
+lint      = "ruff check src tests && ruff format --check src tests"
+# Auto-fix lint issues
+fix       = "ruff check --fix src tests && ruff format src tests"
+
+[tool.hatch.envs.docs]
+features = ["docs"]
+
+[tool.hatch.envs.docs.scripts]
+build = "sphinx-build -b html docs/source docs/_build/html"
+serve = "python -m http.server 8000 --directory docs/_build/html"
+
+# ---------------------------------------------------------------------------
+# pytest
+# ---------------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths     = ["tests"]
+addopts       = "-v --tb=short --strict-markers"
+markers       = [
+  "slow: marks tests that perform MCMC sampling or heavy computations (skip with -m 'not slow')",
+  "gpu:  marks tests that require a CUDA device",
+  "integration: marks end-to-end pipeline tests",
+]
+
+# ---------------------------------------------------------------------------
+# Ruff (replaces flake8 + isort + pyupgrade + bandit)
+# ---------------------------------------------------------------------------
+[tool.ruff]
+src            = ["src"]
+line-length    = 95
+target-version = "py39"
+
+[tool.ruff.lint]
+select = [
+  "E",   # pycodestyle errors
+  "W",   # pycodestyle warnings
+  "F",   # pyflakes
+  "I",   # isort
+  "UP",  # pyupgrade
+  "B",   # flake8-bugbear
+  "SIM", # flake8-simplify
+  "C4",  # flake8-comprehensions
+  "NPY", # numpy-specific
+]
+ignore = [
+  "E501",  # line-length (handled by formatter)
+  "B905",  # zip() without strict= (we target 3.9)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]  # allow assert in tests
+
+[tool.ruff.lint.isort]
+known-first-party = ["baybraingrads"]
+
+# ---------------------------------------------------------------------------
+# mypy
+# ---------------------------------------------------------------------------
+[tool.mypy]
+python_version         = "3.10"
+warn_return_any        = true
+warn_unused_configs    = true
+ignore_missing_imports = true   # many neuroimaging libs lack stubs
+strict_optional        = true
+
+# ---------------------------------------------------------------------------
+# Coverage
+# ---------------------------------------------------------------------------
+[tool.coverage.run]
+source  = ["baybraingrads"]
+omit    = ["*/tests/*", "*/examples/*"]
+
+[tool.coverage.report]
+show_missing   = true
+skip_covered   = false
+fail_under     = 70
