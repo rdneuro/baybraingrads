@@ -1,0 +1,160 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  # Allow manual trigger from the Actions tab
+  workflow_dispatch:
+
+# Cancel in-progress runs for the same branch on new pushes
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Job 1: Lint and format check (runs once, fast gate before tests)
+  # ---------------------------------------------------------------------------
+  lint:
+    name: Lint & format (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install ruff
+        run: pip install ruff>=0.4
+
+      - name: Lint
+        run: ruff check src tests
+
+      - name: Check formatting
+        run: ruff format --check src tests
+
+  # ---------------------------------------------------------------------------
+  # Job 2: Type checking with mypy
+  # ---------------------------------------------------------------------------
+  typecheck:
+    name: Type check (mypy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install package + stubs
+        run: pip install -e ".[gradients,parcellation,bayesian,ml,normative,hippocampal,viz,graph]" mypy>=1.10
+
+      - name: Run mypy
+        run: mypy src/baybraingrads
+
+  # ---------------------------------------------------------------------------
+  # Job 3: Test matrix across Python versions
+  #
+  # The matrix runs on 3.9, 3.10, and 3.11. Each run:
+  #   - Installs the core package (no heavy neuroimaging stack)
+  #   - Runs the lightweight subset of tests (skip "slow" Bayesian tests on CI)
+  #   - Uploads coverage data from the 3.11 run to Codecov
+  # ---------------------------------------------------------------------------
+  test:
+    name: Test (Python ${{ matrix.python-version }})
+    needs: lint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.10", "3.11"]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # needed for hatch-vcs to read tags
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # Cache pip to speed up subsequent runs for the same dependency hash
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ matrix.python-version }}-${{ hashFiles('pyproject.toml') }}
+          restore-keys: pip-${{ matrix.python-version }}-
+
+      - name: Install package (core + test extras)
+        run: |
+          pip install --upgrade pip
+          # Install with all extras except viz (pyvista is heavy on CI)
+          pip install -e ".[gradients,parcellation,bayesian,ml,normative,hippocampal,graph]"
+          pip install pytest>=8.0 pytest-cov>=5.0
+
+      - name: Run tests (skip slow Bayesian sampling on CI)
+        run: |
+          pytest tests \
+            -m "not slow and not gpu" \
+            --cov=baybraingrads \
+            --cov-report=xml:coverage.xml \
+            --cov-report=term-missing \
+            -v
+
+      # Upload coverage only from the Python 3.11 run to avoid duplicate reports
+      - name: Upload coverage to Codecov
+        if: matrix.python-version == '3.11'
+        uses: codecov/codecov-action@v4
+        with:
+          files: coverage.xml
+          fail_ci_if_error: false
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+  # ---------------------------------------------------------------------------
+  # Job 4: Test with PyMC (slow Bayesian sampling, only on pushes to main)
+  # ---------------------------------------------------------------------------
+  test-bayesian:
+    name: Bayesian tests (PyMC)
+    needs: test
+    # Only run on pushes to main, not on every PR
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install package with Bayesian extras
+        run: |
+          pip install --upgrade pip
+          pip install -e ".[bayesian,gradients,parcellation,normative]"
+          pip install pytest>=8.0
+
+      - name: Run slow Bayesian tests
+        run: pytest tests -m "slow" -v --tb=short
+        # These are allowed to take up to 5 minutes
+        timeout-minutes: 10
+
+  # ---------------------------------------------------------------------------
+  # Summary gate — other workflows (e.g. publish.yml) can depend on this
+  # ---------------------------------------------------------------------------
+  ci-success:
+    name: CI passed
+    needs: [lint, typecheck, test]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Check all jobs passed
+        run: |
+          if [[ "${{ needs.lint.result }}" != "success" ]]; then exit 1; fi
+          if [[ "${{ needs.typecheck.result }}" != "success" ]]; then exit 1; fi
+          if [[ "${{ needs.test.result }}" != "success" ]]; then exit 1; fi
+          echo "All CI jobs passed."
